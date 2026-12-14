@@ -1,0 +1,35 @@
+[project]
+name = "researchmate"
+version = "0.1.0"
+description = "증권사 산업 리포트 기반 AI 리서치 서비스 (반도체·자동차)"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "langchain-core>=0.3,<1",
+    "langchain-openai>=0.3,<1",
+    "chromadb>=0.5,<2",
+    "numpy>=1.26,<3",
+    "onnxruntime>=1.18,<2",      # KURE 임베딩·bge 재정렬 모델 실행 (torch 없이)
+    "tokenizers>=0.19,<1",
+    "kiwipiepy>=0.18,<1",        # 키워드 검색용 한국어 형태소 분석
+    "rank-bm25>=0.2,<1",
+    "pymupdf>=1.24,<2",          # 구조가 불확실한 표의 원문 줄 추출
+    "streamlit>=1.36,<2",
+    "python-dotenv>=1,<2",
+    "anthropic>=2.16,<3",        # 질문 분석·보고서 작성 (Claude)
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.setuptools.packages.find]
+include = ["researchmate*"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

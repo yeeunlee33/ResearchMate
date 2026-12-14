@@ -1,0 +1,16 @@
+# 환경
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+
+# 데이터: 리포트 원문과 그 가공물은 저장소에 올리지 않는다(재배포 금지)
+data/
+models/
+
+# 편집기
+.vscode/
+.idea/
+*.egg-info/
