@@ -18,12 +18,35 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from researchmate import config, db, interests, usage  # noqa: E402
+from researchmate import config, db, demo, interests, usage  # noqa: E402
 from researchmate.firms import FIRM_NAMES  # noqa: E402
-from researchmate.ingest.register import RegistrationError, register_pdf  # noqa: E402
+from researchmate.render import bold_html  # noqa: E402
+from researchmate.ingest.register import RegistrationError, find_existing, register_pdf  # noqa: E402
 from researchmate.retrieval import store  # noqa: E402
 
 st.set_page_config(page_title="ResearchMate", page_icon="📊", layout="wide")
+
+
+# ── 데모 모드: 접속 코드 · 데이터 준비 ─────────────────────────────────────────
+@st.cache_resource(show_spinner="리포트 색인과 검색 모델을 준비하는 중입니다(처음 한 번, 2~3분)...")
+def prepare_demo_data():
+    demo.fetch_data()
+    return True
+
+
+if demo.ENABLED:
+    if not st.session_state.get("demo_ok"):
+        st.title("📊 ResearchMate")
+        st.caption("증권사 리포트 기반 AI 리서치 · 평가용 데모")
+        with st.form("access"):
+            code = st.text_input("접속 코드", type="password")
+            if st.form_submit_button("입장", type="primary"):
+                if demo.check_code(code):
+                    st.session_state["demo_ok"] = True
+                    st.rerun()
+                st.error("접속 코드가 맞지 않습니다.")
+        st.stop()
+    prepare_demo_data()
 
 STATUS_LABEL = {"registered": "대기", "parsed": "처리 중", "cleaned": "처리 중", "chunked": "처리 중",
                 "indexed": "완료", "failed": "실패", "duplicate": "중복"}
@@ -133,6 +156,10 @@ with st.sidebar:
     page = st.radio("화면", PAGES, key="page", label_visibility="collapsed",
                     format_func=lambda p: f"{p} 🔔{n_unread}" if p == "Agent 브리핑" and n_unread else p)
     st.divider()
+    if demo.ENABLED:
+        _s = demo.load()
+        st.caption(f"평가용 데모 · 남은 질문 {demo.remaining('question', _s)}회 · "
+                   f"남은 Agent 실행 {demo.remaining('briefing', _s)}회")
     st.caption(f"분석 범위: {' · '.join(config.SECTORS)} 산업 리포트")
     st.caption("원문 PDF는 재배포하지 않고 원문 링크로 안내합니다. 투자 권유가 아닌 자료 기반 정보 제공 서비스입니다.")
 
@@ -181,15 +208,26 @@ def page_qa():
     if len(retriever) == 0:
         st.warning("검색 가능한 리포트가 없습니다. 리포트를 등록하고 처리가 끝난 뒤 다시 시도하세요.")
         return
-    use_rerank = st.toggle("재정렬 모델 사용 (더 정확, 답변이 10초 정도 느려짐)", value=False)
+    use_rerank = False if demo.ENABLED else st.toggle("재정렬 모델 사용 (더 정확, 답변이 10초 정도 느려짐)", value=False)
+    if demo.ENABLED:
+        left_q = demo.remaining("question")
+        st.info(f"평가용 데모입니다. 질문은 **{left_q}회** 더 할 수 있습니다(질문 1회 약 15~40초). "
+                "횟수를 다 써도 Agent 브리핑과 리포트 목록은 계속 볼 수 있습니다.")
     st.markdown("**예시 질문**")
     ex_cols = st.columns(2)
     for i, ex in enumerate(EXAMPLES):
         if ex_cols[i % 2].button(ex, key=f"ex{i}", use_container_width=True):
             st.session_state["question"] = ex
     q = st.text_area("질문", key="question", height=80, placeholder="예: 최근 반도체 업종 전망에서 달라진 점은?")
-    if not st.button("분석 보고서 생성", type="primary", disabled=not q.strip()):
+    if not st.button("분석 보고서 생성", type="primary",
+                     disabled=not q.strip() or (demo.ENABLED and demo.remaining("question") <= 0)):
         return
+    started = None
+    if demo.ENABLED:
+        ok, started = demo.try_start("question")
+        if not ok:
+            st.warning("데모 질문 횟수를 모두 사용했습니다.")
+            return
 
     from researchmate.analysis.qa import answer_question
     reranker = None
@@ -205,13 +243,16 @@ def page_qa():
             s.update(label="실패", state="error")
             st.error(f"분석 중 오류가 발생했습니다: {type(e).__name__}: {e}")
             return
+        finally:
+            if started:
+                demo.finish(started)
         s.update(label="완료", state="complete")
 
     left, right = st.columns([2, 1])
     with left:
         if res["type_label"]:
             st.caption(f"질문 유형: {res['type_label']}")
-        st.markdown(res["answer"])
+        st.markdown(bold_html(res["answer"]), unsafe_allow_html=True)
         st.caption(fmt_usage(res["usage"]))
     with right:
         st.subheader("참고 리포트")
@@ -252,8 +293,16 @@ def section_run_briefings():
         st.caption("관심 설정과 맞는 새 리포트는 모두 확인했습니다.")
         return
     st.markdown(f"관심 설정과 맞지만 아직 확인하지 않은 리포트가 **{len(todo)}건** 있습니다(발간일 순).")
-    n = st.number_input("이번에 확인할 리포트 수(오래된 것부터)", 1, len(todo), min(3, len(todo)))
-    picked = todo[:n]
+    if demo.ENABLED:
+        left_b = demo.remaining("briefing")
+        if left_b <= 0:
+            st.caption("평가용 데모의 Agent 실행 횟수를 모두 사용했습니다. 아래 브리핑은 계속 볼 수 있습니다.")
+            return
+        st.info(f"평가용 데모: Agent는 **{left_b}회** 실행할 수 있습니다. 가장 최근 리포트 1건을 확인합니다(약 15~30초).")
+        n, picked = 1, todo[-1:]
+    else:
+        n = st.number_input("이번에 확인할 리포트 수(오래된 것부터)", 1, len(todo), min(3, len(todo)))
+        picked = todo[:n]
     for r, why in picked:
         st.markdown(f"- {report_line(r)}  \n  <small>{' · '.join(why)}</small>", unsafe_allow_html=True)
     cost, basis = briefing.estimate_cost(n)
@@ -261,7 +310,23 @@ def section_run_briefings():
                f"리포트당 최대 {briefing.TIME_LIMIT // 60}분, 추가 검색 {briefing.MAX_LOOKUPS}회 이내")
     if not st.button(f"Agent 브리핑 실행 ({n}건, 약 ${cost:.2f})", type="primary"):
         return
+    started = None
+    if demo.ENABLED:
+        ok, started = demo.try_start("briefing")
+        if not ok:
+            st.warning("데모 Agent 실행 횟수를 모두 사용했습니다.")
+            return
     retriever = load_retriever(store.version())
+    try:
+        _run_briefings(picked, retriever)
+    finally:
+        if started:
+            demo.finish(started)
+    st.rerun()
+
+
+def _run_briefings(picked, retriever):
+    from researchmate.agent import briefing
     for r, _ in picked:
         with st.status(f"{r['source_firm']} · {r['title']}", expanded=True) as s:
             res = briefing.brief_report(r["id"], retriever, log=lambda m: s.write(m))
@@ -269,7 +334,6 @@ def section_run_briefings():
                      "skipped": "건너뜀"}.get(res["status"], res["status"])
             s.update(label=f"{label}: {r['title']}", expanded=False,
                      state="error" if res["status"] == "error" else "complete")
-    st.rerun()
 
 
 def briefing_card(b: dict):
@@ -284,10 +348,10 @@ def briefing_card(b: dict):
             st.caption(f"{STATUS_TEXT.get(b['status'], b['status'])} — {b.get('reason') or ''}")
         else:
             if b.get("relevance"):
-                st.markdown(f"**관심 주제와의 관련**: {b['relevance']}")
+                st.markdown(f"**관심 주제와의 관련**: {bold_html(b['relevance'])}", unsafe_allow_html=True)
             if body.get("changes"):
                 st.markdown("**달라진 점 · 증권사 간 차이**")
-                st.markdown("\n".join(f"- {c}" for c in body["changes"]))
+                st.markdown(bold_html("\n".join(f"- {c}" for c in body["changes"])), unsafe_allow_html=True)
             if body.get("evidence"):
                 with st.expander(f"근거 {len(body['evidence'])}개"):
                     for e in body["evidence"]:
@@ -300,7 +364,7 @@ def briefing_card(b: dict):
                             st.caption(e["point"])
             if body.get("unverified"):
                 st.markdown("**확인되지 않은 부분**")
-                st.markdown("\n".join(f"- {u}" for u in body["unverified"]))
+                st.markdown(bold_html("\n".join(f"- {u}" for u in body["unverified"])), unsafe_allow_html=True)
             if body.get("questions"):
                 st.markdown("**이어서 물어볼 질문**")
                 for i, q in enumerate(body["questions"]):
@@ -339,6 +403,20 @@ def page_briefings():
             briefing_card(b)
 
 # ── 리포트 목록 · 등록 ────────────────────────────────────────────────────────
+def existing_report(uploaded) -> dict | None:
+    """올린 PDF가 이미 등록된 리포트인지(파일마다 한 번, 비용 없음)."""
+    cache = st.session_state.setdefault("existing", {})
+    if uploaded.file_id not in cache:
+        with st.spinner("이미 등록된 리포트인지 확인하는 중..."), tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "upload.pdf"
+            p.write_bytes(uploaded.getvalue())
+            try:
+                cache[uploaded.file_id] = find_existing(p)
+            except Exception:  # noqa: BLE001 — 확인 실패 시 등록 단계에서 다시 판별한다
+                cache[uploaded.file_id] = None
+    return cache[uploaded.file_id]
+
+
 def extracted_info(uploaded):
     """올린 PDF의 정보 추출(파일마다 한 번). 글자 규칙이 못 찾았거나 의심스러운 칸이 있을 때만
     표지를 Claude Haiku로 읽는다(건당 약 $0.0005, RM_COVER_LLM으로 조절)."""
@@ -358,20 +436,34 @@ def extracted_info(uploaded):
 
 def page_reports():
     st.title("리포트 목록 · 등록")
-    with st.expander("➕ 리포트 등록", expanded=False):
-        st.caption("공개 페이지에서 직접 내려받은 PDF를 올리면 증권사·산업·발간일·제목을 자동으로 채웁니다. "
-                   "확인 후 원문 주소를 넣고 등록하면 자동으로 처리됩니다. 자동 수집(크롤링)은 하지 않습니다.")
-        pdf = st.file_uploader("PDF", type=["pdf"])
-        ex = extracted_info(pdf) if pdf is not None else None
-        if ex is not None:
-            if ex.cover_used:
-                st.caption(f"🖼️ 글자만으로 부족해 표지를 AI로 읽었습니다(Claude Haiku, 약 $0.0005) — {', '.join(ex.cover_reason)}")
-            elif config.COVER_LLM != "never":
-                st.caption("글자만으로 모든 칸을 찾아 표지 읽기는 생략했습니다(비용 없음).")
-            if ex.check:
-                st.warning(f"확인 필요: {ex.check_labels()}" + (f" — {' / '.join(ex.notes)}" if ex.notes else ""))
-            else:
-                st.caption("PDF에서 읽은 정보로 채웠습니다. 맞는지 확인하세요.")
+    if demo.ENABLED:
+        st.caption("평가용 데모에서는 리포트 등록을 막아 두었습니다. 등록 과정은 시연 영상에서 볼 수 있습니다.")
+    else:
+        with st.expander("➕ 리포트 등록", expanded=False):
+            _register_form()
+    _report_list()
+
+
+def _register_form():
+    """PDF 등록 화면(데모 모드에서는 부르지 않음)."""
+    st.caption("공개 페이지에서 직접 내려받은 PDF를 올리면 증권사·산업·발간일·제목을 자동으로 채웁니다. "
+               "확인 후 원문 주소를 넣고 등록하면 자동으로 처리됩니다. 자동 수집(크롤링)은 하지 않습니다.")
+    pdf = st.file_uploader("PDF", type=["pdf"])
+    dup = existing_report(pdf) if pdf is not None else None
+    if dup:
+        st.info(f"이미 등록된 리포트입니다: {dup['source_firm']} · {dup['report_date']} · {dup['title']}  \n"
+                "같은 PDF이거나, 다른 사이트에서 받았지만 본문 글자가 같은 PDF입니다. 다시 등록하지 않습니다(비용 없음).")
+    ex = extracted_info(pdf) if pdf is not None and not dup else None
+    if ex is not None:
+        if ex.cover_used:
+            st.caption(f"🖼️ 글자만으로 부족해 표지를 AI로 읽었습니다(Claude Haiku, 약 $0.0005) — {', '.join(ex.cover_reason)}")
+        elif config.COVER_LLM != "never":
+            st.caption("글자만으로 모든 칸을 찾아 표지 읽기는 생략했습니다(비용 없음).")
+        if ex.check:
+            st.warning(f"확인 필요: {ex.check_labels()}" + (f" — {' / '.join(ex.notes)}" if ex.notes else ""))
+        else:
+            st.caption("PDF에서 읽은 정보로 채웠습니다. 맞는지 확인하세요.")
+    if not dup:   # 이미 등록된 리포트면 입력 칸을 보여 주지 않는다
         key = (ex and pdf.file_id) or "empty"
         firm_opts = sorted(FIRM_NAMES) + ["직접 입력"]
         ex_firm = ex.source_firm if ex else None
@@ -405,8 +497,10 @@ def page_reports():
                         start_processing()
                         st.success("등록했습니다. 백그라운드에서 처리 중입니다(리포트당 수 분).")
                     else:
-                        st.info(f"이미 등록된 PDF입니다: {r.report['title']}")
+                        st.info(f"이미 등록된 리포트입니다(같은 PDF이거나 글자가 같은 PDF): {r.report['title']}")
 
+
+def _report_list():
     c1, c2, c3 = st.columns([1, 1, 2])
     sec = c1.selectbox("산업", ["전체", *config.SECTORS])
     rs = reports(sector=None if sec == "전체" else sec)
@@ -427,17 +521,12 @@ def page_reports():
         with st.expander(f"실패 {len(failed)}건"):
             for r in failed:
                 st.markdown(f"- {r['title']} — `{r['step']}` 단계: {r['error']}")
-    if (failed or pending) and st.button("대기·실패 리포트 다시 처리"):
+    if not demo.ENABLED and (failed or pending) and st.button("대기·실패 리포트 다시 처리"):
         start_processing()
         st.success("처리를 시작했습니다.")
 
 
-# ── 관심 주제 설정 ─────────────────────────────────────────────────────────────────
-def page_interests():
-    st.title("관심 주제 설정")
-    st.caption("관심 있는 기업·제품·이슈를 등록하면 대시보드에서 관련 리포트를 모아 보여주고, "
-               "새 리포트 브리핑의 대상을 정하는 데 사용합니다.")
-    it = interests.get()
+def _interests_form(it):
     with st.form("interests"):
         kw = st.text_input("관심 주제 (쉼표로 구분)", value=", ".join(it.keywords),
                            placeholder="예: HBM, 파운드리, 관세, 전기차, 현대차",
@@ -455,6 +544,22 @@ def page_interests():
             st.success("저장했습니다.")
         except ValueError as e:
             st.error(str(e))
+    return it
+
+
+# ── 관심 주제 설정 ─────────────────────────────────────────────────────────────────
+def page_interests():
+    st.title("관심 주제 설정")
+    st.caption("관심 있는 기업·제품·이슈를 등록하면 대시보드에서 관련 리포트를 모아 보여주고, "
+               "새 리포트 브리핑의 대상을 정하는 데 사용합니다.")
+    it = interests.get()
+    if demo.ENABLED:
+        st.info("평가용 데모에서는 관심 주제를 바꿀 수 없습니다. 현재 설정으로 Agent 브리핑이 동작합니다.")
+        st.markdown(f"- 관심 주제: **{', '.join(it.keywords) or '-'}**  \n"
+                    f"- 산업 범위: {', '.join(it.sectors) or '전체'} · 관심 증권사: {', '.join(it.firms) or '-'}  \n"
+                    f"- 브리핑 받기: {'켜짐' if it.briefing else '꺼짐'}")
+    else:
+        it = _interests_form(it)
 
     st.subheader("관심 주제와 맞는 리포트")
     ms = interests.matching_reports(it)

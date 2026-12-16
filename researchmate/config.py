@@ -30,7 +30,7 @@ MODELS_DIR = _path("RM_MODELS_DIR", ROOT / "models")
 KURE_DIR = _path("RM_KURE_DIR", MODELS_DIR / "kure-onnx")
 RERANK_DIR = _path("RM_RERANK_DIR", MODELS_DIR / "bge-reranker-ko-onnx-int8")
 LLM_FAST = os.getenv("RM_LLM_FAST", "claude-haiku-5-5")     # 질문 분석
-LLM_STRONG = os.getenv("RM_LLM_STRONG", "claude-opus-5-5")      # 보고서 작성
+LLM_STRONG = os.getenv("RM_LLM_STRONG", "claude-sonnet-5-5")    # 답변·보고서 작성, Agent
 # 1이면 리포트가 색인될 때마다 관심 주제와 맞는지 보고 Agent 브리핑을 만든다(유료). 기본은 꺼짐
 AUTO_BRIEFING = os.getenv("RM_AUTO_BRIEFING", "0") == "1"
 # 리포트 등록 시 표지 읽기(Claude Haiku): auto=글자 규칙이 못 찾았거나 의심스러울 때만 / always / never
