@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>ResearchMate motion graphics</title>
+<!-- 시연 영상의 모션그래픽 장면. ?s=1 처럼 장면 번호를 주면 그 장면만 재생한다. ?t=12 로 12초 지점부터.
+     render.py가 seek(t)로 프레임을 하나씩 찍어 MP4로 만든다. 대본: docs/영상_내레이션.md -->
+<style>
+  :root{
+    --bg:#0d1120; --panel:#161c30; --line:#2a3350; --text:#f2f4f8; --muted:#97a1b6;
+    --brand:#c0414f; --brand2:#e0707c; --teal:#3bb3a3; --gold:#e9b44c; --blue:#6f9cf0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+  body{font-family:"Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text);letter-spacing:-0.02em}
+  .scene{position:absolute;inset:0;display:none;
+    background:radial-gradient(1200px 700px at 80% -10%,#1c2545 0%,transparent 60%),
+               radial-gradient(900px 600px at -10% 110%,#2a1730 0%,transparent 60%),var(--bg)}
+  .scene.on{display:block}
+  .layer{position:absolute;inset:0}
+  .tag{position:absolute;left:96px;top:70px;font-size:26px;color:var(--muted);font-weight:500;letter-spacing:.04em}
+  .tag b{color:var(--brand2);font-weight:700;margin-right:14px}
+  h1{font-size:72px;font-weight:900;line-height:1.15}
+  h2{font-size:54px;font-weight:800;line-height:1.2}
+  .muted{color:var(--muted)}
+  .brand{color:var(--brand2)} .teal{color:var(--teal)} .gold{color:var(--gold)}
+  .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:22px}
+  .pill{display:inline-flex;align-items:center;gap:10px;padding:10px 22px;border-radius:999px;border:1px solid var(--line);background:#121830;font-size:26px}
+  .bar{height:100%;border-radius:12px}
+
+  /* 1. 소개 */
+  .logo{font-size:120px;font-weight:900;letter-spacing:-0.04em}
+  .logo i{font-style:normal;color:var(--brand2)}
+  .doc{position:absolute;width:190px;height:250px;border-radius:14px;background:#f4f1ea;box-shadow:0 20px 50px rgba(0,0,0,.45);padding:22px 18px;color:#333}
+  .doc .f{font-size:17px;font-weight:700;color:#7a1f2b}
+  .doc .t{font-size:19px;font-weight:800;margin:10px 0 14px;line-height:1.25}
+  .doc .l{height:8px;border-radius:4px;background:#d9d3c6;margin:9px 0}
+  .bubble{border-radius:28px;padding:26px 36px;font-size:34px;line-height:1.45;max-width:760px}
+  .q{background:#24304f;align-self:flex-end;border-bottom-right-radius:6px}
+  .a{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px}
+  .survey-row{display:grid;grid-template-columns:520px 760px 140px;align-items:center;gap:30px;margin:26px 0;font-size:36px}
+  .survey-row .track{height:54px;background:#1b2238;border-radius:14px;overflow:hidden}
+  .cite{display:inline-flex;gap:16px;align-items:center;font-size:30px;padding:16px 28px;border-radius:16px;background:#121a33;border:1px solid var(--teal);color:#cfeee9}
+
+  /* 2. 데이터 */
+  .big{font-size:150px;font-weight:900;line-height:1}
+  .sector{width:420px;height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+  .firms{display:grid;grid-template-columns:repeat(6,230px);gap:18px}
+  .firm{height:76px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:600}
+  .split{display:flex;height:96px;width:1400px;border-radius:18px;overflow:hidden;font-size:32px;font-weight:700}
+  .split div{display:flex;align-items:center;padding:0 30px;white-space:nowrap}
+
+  /* 3. 구성 */
+  .row{position:absolute;left:96px;right:96px;height:230px;display:flex;align-items:center}
+  .rowlabel{width:210px;flex:none;font-size:34px;font-weight:800;line-height:1.25}
+  .rowlabel small{display:block;font-size:22px;color:var(--muted);font-weight:500;margin-top:6px}
+  .nodes{display:flex;align-items:center;flex:1}
+  .node{width:228px;height:170px;flex:none;padding:20px 22px;display:flex;flex-direction:column;justify-content:center;position:relative}
+  .node .n{font-size:28px;font-weight:800;line-height:1.2}
+  .node .d{font-size:21px;color:var(--muted);margin-top:10px;line-height:1.35}
+  .node.wide{width:290px}
+  .node.paid{border-color:var(--brand)} .node.paid .n{color:#ffd9de}
+  .node.local{border-color:#2f6f69}
+  .arrow{width:42px;flex:none;height:4px;background:var(--line);position:relative;margin:0 6px}
+  .arrow:after{content:"";position:absolute;right:-4px;top:-8px;border:10px solid transparent;border-left:14px solid var(--line)}
+  .badge{position:absolute;top:-16px;right:14px;font-size:18px;font-weight:800;padding:4px 12px;border-radius:999px}
+  .badge.free{background:#173d3a;color:#7fe0d2} .badge.cost{background:#4a1a22;color:#ffb3bd}
+  .hl{position:absolute;border:3px solid var(--gold);border-radius:26px;box-shadow:0 0 40px rgba(233,180,76,.35)}
+
+  /* 7. Agent */
+  .flow{position:absolute;inset:0}
+  .box{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:30px;font-weight:700;padding:18px}
+  .box small{font-size:22px;color:var(--muted);font-weight:500;margin-top:6px}
+  .diamond{position:absolute;width:250px;height:250px;rotate:45deg;border:3px solid var(--gold);background:#1b1a22;border-radius:22px}
+  .line{position:absolute;background:var(--line)}
+  .lbl{position:absolute;font-size:24px;font-weight:700}
+
+  /* 10. 평가 */
+  .metric{width:520px;height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .metric .v{font-size:130px;font-weight:900;line-height:1}
+  .metric .k{font-size:30px;color:var(--muted);margin-top:18px}
+  .stack{display:flex;width:1500px;height:110px;border-radius:18px;overflow:hidden}
+  .stack div{display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;white-space:nowrap;overflow:hidden}
+  .legend{display:flex;gap:40px;font-size:28px;margin-top:22px}
+  .legend span:before{content:"";display:inline-block;width:20px;height:20px;border-radius:5px;margin-right:10px;vertical-align:-2px;background:var(--c)}
+
+  /* 11. 마무리 */
+  .col{width:780px}
+  .col h3{font-size:54px;font-weight:800;margin-bottom:28px}
+  .col li{list-style:none;font-size:38px;line-height:1.5;margin:26px 0;padding-left:34px;position:relative}
+  .col li:before{content:"";position:absolute;left:0;top:23px;width:14px;height:14px;border-radius:4px;background:var(--c)}
+</style>
+</head>
+<body>
+
+<!-- ───────── 1. 소개 (56초) ───────── -->
+<section class="scene" data-scene="1" data-len="56">
+  <div class="layer" data-in="0" data-fx="fade" data-out="5">
+    <div class="center">
+      <div class="logo" data-in="0.3" data-fx="scale" data-dur="1">Research<i>Mate</i></div>
+      <div style="font-size:40px;margin-top:22px" class="muted" data-in="1.2">증권사 리포트 기반 AI 리서치</div>
+      <div style="font-size:30px;margin-top:30px" data-in="2.4">여러 증권사 리포트를 직접 찾아 비교하는 <b class="gold">개인 투자자 · 금융 학습자</b>를 위한 서비스</div>
+    </div>
+  </div>
+
+  <!-- 문제 ①: 많고, 비교는 손으로 -->
+  <div class="layer" data-in="5" data-fx="fade" data-out="15.6">
+    <div class="tag"><b>문제 ①</b>리포트는 많고, 비교는 손으로</div>
+    <div style="position:absolute;left:120px;top:250px;width:820px;height:520px">
+      <div class="doc" style="left:0;top:40px;rotate:-8deg" data-in="5.4" data-fx="pop"><div class="f">하나증권</div><div class="t">반도체 12월 전망</div><div class="l"></div><div class="l"></div><div class="l" style="width:70%"></div><div class="l"></div></div>
+      <div class="doc" style="left:110px;top:10px;rotate:4deg" data-in="5.7" data-fx="pop"><div class="f">유진투자증권</div><div class="t">현대차/기아 11월 판매</div><div class="l"></div><div class="l" style="width:60%"></div><div class="l"></div><div class="l"></div></div>
+      <div class="doc" style="left:230px;top:60px;rotate:-3deg" data-in="6.0" data-fx="pop"><div class="f">SK증권</div><div class="t">반도체: 증명, 그리고 밸류</div><div class="l"></div><div class="l"></div><div class="l" style="width:80%"></div></div>
+      <div class="doc" style="left:350px;top:0;rotate:7deg" data-in="6.3" data-fx="pop"><div class="f">한화투자증권</div><div class="t">자동차 2027 전망</div><div class="l"></div><div class="l" style="width:50%"></div><div class="l"></div></div>
+      <div class="doc" style="left:470px;top:50px;rotate:-6deg" data-in="6.6" data-fx="pop"><div class="f">대신증권</div><div class="t">12월 월보</div><div class="l"></div><div class="l"></div><div class="l" style="width:65%"></div></div>
+      <div class="doc" style="left:590px;top:20px;rotate:3deg" data-in="6.9" data-fx="pop"><div class="f">iM증권</div><div class="t">현대차 실적 점검</div><div class="l"></div><div class="l" style="width:75%"></div><div class="l"></div></div>
+    </div>
+    <div style="position:absolute;left:1020px;top:250px;width:800px;display:flex;flex-direction:column;gap:26px">
+      <h2 style="font-size:50px" data-in="7.2">한 산업에도 매주 여러 건</h2>
+      <div class="card" style="padding:24px 30px;font-size:31px;line-height:1.5" data-in="8.6">
+        <span class="gold" style="font-weight:800">증권사끼리</span> &nbsp;하나증권과 한화투자증권은<br>같은 업황을 어떻게 다르게 볼까?</div>
+      <div class="card" style="padding:24px 30px;font-size:31px;line-height:1.5" data-in="10.2">
+        <span class="gold" style="font-weight:800">시간 순서로</span> &nbsp;9월 리포트와 11월 리포트 사이<br>무엇이 달라졌을까?</div>
+      <div style="font-size:30px;margin-top:6px" class="muted" data-in="12">→ 리포트를 하나씩 열어 표와 문장을 <b style="color:var(--text)">직접 맞춰 봐야</b> 한다</div>
+    </div>
+  </div>
+
+  <!-- 문제 ②: AI는 위치를 모른다 -->
+  <div class="layer" data-in="15.6" data-fx="fade" data-out="24.6">
+    <div class="tag"><b>문제 ②</b>AI에게 물으면 <span style="font-size:22px">(예시 장면)</span></div>
+    <div style="position:absolute;left:300px;right:300px;top:200px;display:flex;flex-direction:column;gap:30px">
+      <div class="bubble q" data-in="16" data-fx="left">현대차 11월 글로벌 판매가 얼마였어?</div>
+      <div class="bubble a" data-in="17" data-fx="left">33.1만 대로, 전년 대비 5.9% 줄었습니다.
+        <div style="margin-top:16px;font-size:24px;color:var(--muted)">출처 &nbsp;<span class="pill" style="font-size:22px;padding:6px 16px">증권사 리포트 외 2건</span></div>
+      </div>
+      <div style="display:flex;gap:22px;align-items:center" data-in="18.4">
+        <span class="pill" style="border-color:var(--gold);color:#ffe2a8">어느 리포트?</span>
+        <span class="pill" style="border-color:var(--gold);color:#ffe2a8">몇 쪽?</span>
+        <span class="muted" style="font-size:28px">→ 원문을 다시 열어 직접 찾아야 한다</span>
+      </div>
+      <h2 style="font-size:46px;margin-top:20px" data-in="19.6">찾는 정보가 <span class="gold">어느 리포트의 몇 쪽</span>에 있는지<br>확인하기 어렵다</h2>
+    </div>
+  </div>
+
+  <!-- 설문 -->
+  <div class="layer" data-in="24.6" data-fx="fade" data-out="33.6">
+    <div class="tag"><b>설문</b>증권사 리포트 이용 경험 · 응답 6명</div>
+    <div style="position:absolute;left:150px;top:220px">
+      <div style="font-size:32px;margin-bottom:14px" class="muted" data-in="25">리포트를 볼 때 어려운 점</div>
+      <div class="survey-row" style="margin:16px 0" data-in="25.6">
+        <div>증권사별 의견 비교</div>
+        <div class="track"><div class="bar" style="background:var(--gold)" data-grow="83.3" data-gin="25.9"></div></div>
+        <div style="font-weight:900;font-size:44px"><span data-count="5" data-cin="25.9" data-cdur="1.2">0</span>/6</div>
+      </div>
+      <div class="survey-row" style="margin:16px 0" data-in="26.4">
+        <div>이전 전망과 달라진 점</div>
+        <div class="track"><div class="bar" style="background:var(--gold)" data-grow="83.3" data-gin="26.7"></div></div>
+        <div style="font-weight:900;font-size:44px"><span data-count="5" data-cin="26.7" data-cdur="1.2">0</span>/6</div>
+      </div>
+      <div style="font-size:32px;margin:44px 0 14px" class="muted" data-in="29">AI로 리포트를 볼 때 불편한 점</div>
+      <div class="survey-row" style="margin:16px 0" data-in="29.5">
+        <div>출처를 확인하기 어렵다</div>
+        <div class="track"><div class="bar" style="background:var(--brand2)" data-grow="83.3" data-gin="29.8"></div></div>
+        <div style="font-weight:900;font-size:44px"><span data-count="5" data-cin="29.8" data-cdur="1.2">0</span>/6</div>
+      </div>
+      <div class="survey-row" style="margin:16px 0" data-in="30.3">
+        <div>지어낸 내용이 섞인다</div>
+        <div class="track"><div class="bar" style="background:var(--brand)" data-grow="100" data-gin="30.6"></div></div>
+        <div style="font-weight:900;font-size:44px"><span data-count="6" data-cin="30.6" data-cdur="1.2">0</span>/6</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 해결: ResearchMate를 써야 하는 이유 -->
+  <div class="layer" data-in="33.6" data-fx="fade">
+    <div style="position:absolute;left:0;right:0;top:120px;text-align:center">
+      <div class="logo" style="font-size:80px" data-in="33.9" data-fx="scale">Research<i>Mate</i></div>
+      <div style="font-size:34px;margin-top:10px" class="muted" data-in="34.6">이 문제를 세 가지로 푼다</div>
+    </div>
+    <div style="position:absolute;left:110px;right:110px;top:380px;display:flex;gap:40px">
+      <div class="card" style="flex:1;padding:36px 34px;border-color:var(--teal)" data-in="36">
+        <div class="teal" style="font-size:28px;font-weight:800">① 출처는 쪽까지</div>
+        <div style="font-size:34px;font-weight:800;margin:16px 0 18px;line-height:1.35">모든 답에<br>증권사 · 발간일 · 쪽</div>
+        <div class="cite" style="font-size:22px;padding:10px 16px">유진투자증권 · 2026-12-03 · p.4 → 원문 링크</div>
+      </div>
+      <div class="card" style="flex:1;padding:36px 34px;border-color:var(--gold)" data-in="40.5">
+        <div class="gold" style="font-size:28px;font-weight:800">② 여러 리포트를 한 번에</div>
+        <div style="font-size:34px;font-weight:800;margin:16px 0 18px;line-height:1.35">증권사별 · 시간순<br>비교를 한 답에</div>
+        <div class="muted" style="font-size:24px">9월 30.8만 대 → 11월 33.1만 대</div>
+      </div>
+      <div class="card" style="flex:1;padding:36px 34px;border-color:var(--brand)" data-in="45">
+        <div class="brand" style="font-size:28px;font-weight:800">③ 새 리포트는 Agent가 먼저</div>
+        <div style="font-size:34px;font-weight:800;margin:16px 0 18px;line-height:1.35">관심 주제만 정하면<br>달라진 점만 브리핑</div>
+        <div class="muted" style="font-size:24px">관련 없으면 Agent 실행 안 함 · 비용 0</div>
+      </div>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:90px;display:flex;justify-content:center" data-in="50" data-fx="pop">
+      <span class="pill" style="font-size:30px;padding:16px 34px;border-color:var(--teal);color:#bdeee6">자료에 없는 내용은 지어내지 않고 보류</span>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── 2. 데이터 (35초) ───────── -->
+<section class="scene" data-scene="2" data-len="35">
+  <div class="tag" data-in="0"><b>02</b>데이터</div>
+  <div class="layer" data-in="0" data-fx="fade" data-out="12">
+    <div class="center" style="flex-direction:row;gap:60px">
+      <div class="card sector" data-in="0.5" data-fx="pop"><div style="font-size:40px;font-weight:700">반도체</div><div class="big"><span data-count="25" data-cin="0.8" data-cdur="1.4">0</span></div><div class="muted" style="font-size:28px">건</div></div>
+      <div style="font-size:90px;font-weight:300" class="muted" data-in="1.4" data-fx="fade">+</div>
+      <div class="card sector" data-in="1.6" data-fx="pop"><div style="font-size:40px;font-weight:700">자동차</div><div class="big"><span data-count="25" data-cin="1.9" data-cdur="1.4">0</span></div><div class="muted" style="font-size:28px">건</div></div>
+      <div style="font-size:90px;font-weight:300" class="muted" data-in="3.2" data-fx="fade">=</div>
+      <div class="sector" data-in="3.4" data-fx="pop" style="width:360px"><div style="font-size:40px;font-weight:700" class="brand">리포트</div><div class="big brand"><span data-count="50" data-cin="3.6" data-cdur="1.2">0</span></div><div class="muted" style="font-size:28px">건</div></div>
+    </div>
+  </div>
+  <div class="layer" data-in="5.5" data-fx="fade" data-out="12">
+    <div style="position:absolute;left:0;right:0;bottom:120px;text-align:center;font-size:34px" class="muted">증권사 <b class="gold" style="font-size:44px">12곳</b></div>
+  </div>
+
+  <!-- 증권사 12곳 + 출처 -->
+  <div class="layer" data-in="12" data-fx="fade">
+    <div style="position:absolute;left:0;right:0;top:190px;display:flex;justify-content:center">
+      <div class="firms">
+        <div class="card firm" data-in="12.2" data-fx="pop">하나증권</div><div class="card firm" data-in="12.3" data-fx="pop">한화투자증권</div>
+        <div class="card firm" data-in="12.4" data-fx="pop">유진투자증권</div><div class="card firm" data-in="12.5" data-fx="pop">iM증권</div>
+        <div class="card firm" data-in="12.6" data-fx="pop">IBK투자증권</div><div class="card firm" data-in="12.7" data-fx="pop">대신증권</div>
+        <div class="card firm" data-in="12.8" data-fx="pop">DS투자증권</div><div class="card firm" data-in="12.9" data-fx="pop">SK증권</div>
+        <div class="card firm" data-in="13.0" data-fx="pop">키움증권</div><div class="card firm" data-in="13.1" data-fx="pop">메리츠증권</div>
+        <div class="card firm" data-in="13.2" data-fx="pop">유안타증권</div><div class="card firm" data-in="13.3" data-fx="pop">교보증권</div>
+      </div>
+    </div>
+    <div style="position:absolute;left:260px;top:470px">
+      <div style="font-size:32px;margin-bottom:20px" class="muted" data-in="14">리포트를 받은 곳 · 공개 페이지에서 직접 내려받기</div>
+      <div class="split" data-in="14.3">
+        <div style="background:#2b3b6a;width:94%" data-grow="94" data-gin="14.5">네이버 증권 리서치 &nbsp;<b style="font-size:44px">47</b></div>
+        <div style="background:#6b4a1f;flex:1;justify-content:center"><b style="font-size:44px">3</b></div>
+      </div>
+      <div style="font-size:26px;margin-top:12px;text-align:right;width:1400px" class="gold" data-in="15">한경 컨센서스 3</div>
+    </div>
+    <div style="position:absolute;left:260px;top:780px;display:flex;gap:30px">
+      <span class="pill" style="font-size:32px;padding:18px 32px" data-in="20" data-fx="pop">🚫 &nbsp;크롤링 없음 · 두 사이트 모두 자동 수집 금지</span>
+      <span class="pill" style="font-size:32px;padding:18px 32px;border-color:var(--teal);color:#bdeee6" data-in="27" data-fx="pop">🔗 &nbsp;원문 PDF 재배포 없음 → 원문 링크로 안내</span>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── 3. 시스템 구성 (75초) ───────── -->
+<section class="scene" data-scene="3" data-len="62">
+  <div class="tag" data-in="0"><b>03</b>시스템 구성</div>
+  <!-- 리포트 처리 -->
+  <div class="row" style="top:150px">
+    <div class="rowlabel" data-in="1">① 리포트 처리<small>PDF → 검색 색인</small></div>
+    <div class="nodes">
+      <div class="card node local" data-in="4"><div class="n">PDF 등록</div><div class="d">증권사·발간일<br>자동 읽기</div></div>
+      <div class="arrow" data-in="7" data-fx="fade"></div>
+      <div class="card node local" data-in="7.3"><div class="n">Docling 파싱</div><div class="d">표의 행·열까지<br>살려서 추출</div></div>
+      <div class="arrow" data-in="11" data-fx="fade"></div>
+      <div class="card node local" data-in="11.3"><div class="n">정제</div><div class="d">머리글·법적 고지<br>제거</div></div>
+      <div class="arrow" data-in="14" data-fx="fade"></div>
+      <div class="card node local" data-in="14.3"><div class="n">구조 기반 청킹</div><div class="d">문서 구조에 맞춰<br>조각 나누기</div></div>
+      <div class="arrow" data-in="16.5" data-fx="fade"></div>
+      <div class="card node local wide" data-in="16.8"><span class="badge free">로컬 · 무료</span><div class="n">색인</div><div class="d">KURE-v1 임베딩<br>+ BM25 키워드</div></div>
+    </div>
+  </div>
+  <!-- 질의응답 -->
+  <div class="row" style="top:410px">
+    <div class="rowlabel" data-in="20">② 질의응답<small>필수 기능</small></div>
+    <div class="nodes">
+      <div class="card node" data-in="21"><div class="n">질문</div><div class="d">"9월과 11월 판매<br>비교해 줘"</div></div>
+      <div class="arrow" data-in="22.5" data-fx="fade"></div>
+      <div class="card node paid wide" data-in="22.8"><span class="badge cost">유료</span><div class="n">Claude Haiku<br>질문 분석</div><div class="d">유형·산업·기간·증권사</div></div>
+      <div class="arrow" data-in="27" data-fx="fade"></div>
+      <div class="card node local wide" data-in="27.3" id="search"><span class="badge free">로컬 · 무료</span><div class="n">하이브리드 검색</div><div class="d">의미 검색 + 키워드 검색</div></div>
+      <div class="arrow" data-in="31" data-fx="fade"></div>
+      <div class="card node paid wide" data-in="31.3"><span class="badge cost">유료</span><div class="n">Claude Sonnet<br>답변 + 출처</div><div class="d">찾은 근거만으로 작성</div></div>
+    </div>
+  </div>
+  <!-- Agent -->
+  <div class="row" style="top:670px">
+    <div class="rowlabel" data-in="36">③ Agent<small>선택 기능</small></div>
+    <div class="nodes">
+      <div class="card node" data-in="37"><div class="n">새 리포트</div><div class="d">+ 관심 주제</div></div>
+      <div class="arrow" data-in="38.5" data-fx="fade"></div>
+      <div class="card node paid wide" data-in="38.8"><span class="badge cost">유료</span><div class="n">Agent</div><div class="d">조회·검색·저장 도구<br>6개를 스스로 골라 사용</div></div>
+      <div class="arrow" data-in="41" data-fx="fade"></div>
+      <div style="display:flex;flex-direction:column;gap:14px" data-in="41.3">
+        <span class="pill" style="border-color:var(--teal)">브리핑</span>
+        <span class="pill">새 내용 없음</span>
+        <span class="pill" style="border-color:var(--gold)">보류</span>
+      </div>
+    </div>
+  </div>
+  <!-- 강조 테두리: 내레이션이 그 줄을 말할 때 -->
+  <div class="hl" style="left:70px;right:70px;top:140px;height:250px" data-in="3" data-fx="fade" data-out="19"></div>
+  <div class="hl" style="left:70px;right:70px;top:400px;height:250px" data-in="20" data-fx="fade" data-out="35"></div>
+  <div class="hl" style="left:70px;right:70px;top:660px;height:250px" data-in="36" data-fx="fade" data-out="46"></div>
+  <!-- 선택 근거: 단계마다 후보를 비교해 고른 결과 (README '검색·RAG 재설계' 표) -->
+  <div style="position:absolute;left:96px;right:96px;bottom:40px;display:flex;align-items:center;gap:18px" data-in="49.5" data-fx="fade">
+    <span class="gold" style="font-size:26px;font-weight:800;white-space:nowrap">선택 근거</span>
+    <span class="pill" style="font-size:22px;padding:10px 18px" data-in="50" data-fx="pop">Docling · 표 칸 정확도 23→86%</span>
+    <span class="pill" style="font-size:22px;padding:10px 18px" data-in="51.5" data-fx="pop">구조 기반 청킹 · 표 질문 적중 11→20/40</span>
+    <span class="pill" style="font-size:22px;padding:10px 18px" data-in="53" data-fx="pop">KURE-v1 · 검색 Hit@5 0.53→0.77</span>
+    <span class="pill" style="font-size:22px;padding:10px 18px" data-in="55" data-fx="pop">벡터 + BM25 · Hit@5 0.66→0.81</span>
+  </div>
+</section>
+
+<!-- ───────── 3b. 구성 요소 연결 (24초) ───────── -->
+<section class="scene" data-scene="3b" data-len="24">
+  <div class="tag" data-in="0"><b>03</b>구성 요소와 저장소</div>
+  <!-- 로컬 경계 -->
+  <div style="position:absolute;left:60px;top:140px;width:1390px;height:880px;border:2px dashed #3a4566;border-radius:28px" data-in="0.3" data-fx="fade"></div>
+  <div class="teal" style="position:absolute;left:90px;top:156px;font-size:24px;font-weight:800" data-in="0.3" data-fx="fade">내 컴퓨터 · 로컬 실행 (검색·임베딩 무료)</div>
+  <svg width="1920" height="1080" style="position:absolute;inset:0;z-index:2;pointer-events:none" fill="none" stroke-width="4" stroke-linecap="round">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#6a7aa6"/></marker>
+          <marker id="ahy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#e9b44c"/></marker>
+          <marker id="ahb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#c0414f"/></marker></defs>
+    <g stroke="#6a7aa6" marker-end="url(#ah)">
+      <path d="M260 300 L260 352" data-in="1.2" data-fx="fade"/>
+      <path d="M410 430 L482 430" data-in="2.4" data-fx="fade"/>
+      <path d="M922 315 L1052 315" data-in="6" data-fx="fade"/>
+      <path d="M952 745 L1052 745" data-in="8" data-fx="fade"/>
+    </g>
+    <g stroke="#e9b44c" marker-end="url(#ahy)">
+      <path d="M615 512 L615 592" data-in="12" data-fx="fade"/>
+      <path d="M825 512 L825 592" data-in="12" data-fx="fade"/>
+      <path d="M922 655 L1000 655 L1000 350 L1052 350" data-in="12.6" data-fx="fade"/>
+    </g>
+    <g stroke="#c0414f" stroke-dasharray="10 10" marker-end="url(#ahb)" data-in="15.5" data-fx="fade">
+      <path d="M720 190 L720 172 L1475 172 L1475 450 L1532 450"/>
+    </g>
+  </svg>
+  <div class="card box" style="left:110px;top:210px;width:300px;height:90px" data-in="0.6">사용자 브라우저</div>
+  <div class="card box" style="left:110px;top:360px;width:300px;height:140px" data-in="1.5">Streamlit 화면<small>app/streamlit_app.py</small></div>
+  <div class="card" style="position:absolute;left:490px;top:190px;width:460px;height:600px;border-color:#5a6380;padding:14px 22px" data-in="2.6">
+    <div class="muted" style="font-size:22px;font-weight:700">Python 모듈 (researchmate)</div>
+  </div>
+  <div class="card box" style="left:520px;top:262px;width:400px;height:100px;font-size:26px" data-in="3">리포트 처리<small>Docling은 별도 프로세스</small></div>
+  <div class="card box" style="left:520px;top:400px;width:190px;height:110px;font-size:26px" data-in="3.4">질의응답</div>
+  <div class="card box" style="left:730px;top:400px;width:190px;height:110px;font-size:26px" data-in="3.8">Agent<small>도구 6개</small></div>
+  <div class="card box" style="left:520px;top:600px;width:400px;height:110px;font-size:26px;border-color:var(--gold)" data-in="12">공통 하이브리드 검색<small>KURE-v1(ONNX) + BM25</small></div>
+  <div class="card box" style="left:1060px;top:240px;width:350px;height:150px;font-size:28px;border-color:#2f6f69" data-in="6">ChromaDB<small>문서 조각 · 벡터 · 키워드</small></div>
+  <div class="card box" style="left:1060px;top:450px;width:350px;height:340px;font-size:28px;border-color:#2f6f69" data-in="8">SQLite<small style="line-height:1.6;margin-top:12px">리포트 처리 상태<br>관심 설정<br>브리핑 · 도구 호출 기록<br>실행 기록 · LLM 비용</small></div>
+  <div class="card box" style="left:1540px;top:300px;width:330px;height:300px;font-size:30px;border-color:var(--brand)" data-in="15.5">Claude API<small style="line-height:1.6;margin-top:12px">Haiku: 질문 분석 · 표지 읽기<br>Sonnet: 답변 · Agent</small></div>
+  <div class="brand" style="position:absolute;left:1540px;top:256px;font-size:24px;font-weight:800" data-in="15.5" data-fx="fade">외부 API (유료)</div>
+  <div class="muted" style="position:absolute;left:490px;top:830px;width:930px;font-size:26px;line-height:1.5" data-in="12.5">질의응답과 Agent가 <b style="color:var(--text)">같은 검색 모듈</b>을 쓴다 · 모든 기록은 SQLite에</div>
+</section>
+
+<!-- ───────── 7. Agent 작동 방식 (28초) ───────── -->
+<section class="scene" data-scene="7" data-len="28">
+  <div class="tag" data-in="0"><b>07</b>Agent 작동 방식</div>
+  <div class="layer" data-in="0" data-fx="fade" data-out="12.6">
+    <div style="position:absolute;left:120px;top:190px;width:780px">
+      <div class="muted" style="font-size:34px;font-weight:800;margin-bottom:26px" data-in="1">Agent 없이 · 매번 직접</div>
+      <div class="card" style="padding:20px 28px;font-size:30px;margin:14px 0" data-in="1.8">① 새 리포트 중 관련 있는 것 고르기</div>
+      <div class="card" style="padding:20px 28px;font-size:30px;margin:14px 0" data-in="3">② 읽으면서 핵심 수치 찾기</div>
+      <div class="card" style="padding:20px 28px;font-size:30px;margin:14px 0" data-in="4.2">③ 지난 리포트를 찾아 숫자 비교</div>
+      <div class="card" style="padding:20px 28px;font-size:30px;margin:14px 0" data-in="5.4">④ 달라진 점 정리</div>
+      <div class="muted" style="font-size:24px;margin-top:22px" data-in="6.4">설문: 의견 변화를 늦게 알아 아쉬웠던 적 있다 6/6</div>
+    </div>
+    <div style="position:absolute;left:960px;top:400px;font-size:80px" class="muted" data-in="7.6" data-fx="fade">→</div>
+    <div class="card" style="position:absolute;left:1090px;top:250px;width:700px;padding:44px 46px;border-color:var(--teal)" data-in="8">
+      <div class="teal" style="font-size:34px;font-weight:800">Agent와 함께</div>
+      <div style="font-size:46px;font-weight:900;line-height:1.35;margin:24px 0">관심 주제만 정해 두면<br>①~④를 한 번에</div>
+      <div style="font-size:24px;margin:-8px 0 20px" class="muted">대상: 앱에 새로 등록된 리포트 (웹에서 자동 수집하지 않음)</div>
+      <div style="font-size:30px;line-height:1.5" class="muted">새 리포트를 읽고, 지난 자료와 비교해<br><b style="color:var(--text)">달라진 점만 근거와 함께</b> 알려 준다</div>
+    </div>
+  </div>
+  <div class="layer" data-in="12.6" data-fx="fade"><div class="flow">
+    <div class="card box" style="left:110px;top:420px;width:300px;height:200px" data-in="13.5">새 리포트<small>관심 주제: 자동차 · 관세</small></div>
+    <div class="line" style="left:410px;top:518px;width:120px;height:4px" data-in="14.5" data-fx="fade"></div>
+    <div class="diamond" style="left:560px;top:395px" data-in="14.7" data-fx="pop"></div>
+    <div class="box" style="left:540px;top:420px;width:290px;height:200px;font-size:30px" data-in="14.7" data-fx="fade">관심 주제와<br>맞나?</div>
+    <!-- 아니요 -->
+    <div class="line" style="left:683px;top:650px;width:4px;height:110px" data-in="16" data-fx="fade"></div>
+    <div class="lbl muted" style="left:705px;top:680px" data-in="16" data-fx="fade">아니요</div>
+    <div class="card box" style="left:535px;top:770px;width:300px;height:150px;border-color:#2f6f69" data-in="16.3">Agent 실행 안 함<small class="teal">Agent 비용 0</small></div>
+    <!-- 예 -->
+    <div class="line" style="left:860px;top:518px;width:120px;height:4px" data-in="18" data-fx="fade"></div>
+    <div class="lbl teal" style="left:890px;top:470px" data-in="18" data-fx="fade">예</div>
+    <div class="card" style="position:absolute;left:990px;top:300px;width:420px;height:440px;border-color:var(--brand);padding:30px" data-in="18.3">
+      <div style="font-size:34px;font-weight:800;margin-bottom:26px">Agent</div>
+      <div class="pill" style="display:flex;margin:14px 0" data-in="19">① 쓸 도구 · 검색 조건 선택</div>
+      <div class="pill" style="display:flex;margin:14px 0" data-in="19.6">② 실행 결과 확인</div>
+      <div class="pill" style="display:flex;margin:14px 0" data-in="20.2">③ 더 찾을지 · 끝낼지 ↻</div>
+      <div class="muted" style="font-size:22px;margin-top:22px" data-in="23">②→③ 반복 · 조회 최대 8회 · 4분 제한</div>
+    </div>
+    <div class="line" style="left:1410px;top:518px;width:90px;height:4px" data-in="21" data-fx="fade"></div>
+    <div style="position:absolute;left:1510px;top:330px;display:flex;flex-direction:column;gap:30px">
+      <div class="card box" style="position:relative;width:310px;height:110px;border-color:var(--teal)" data-in="21.3">브리핑<small>달라진 점이 있을 때만</small></div>
+      <div class="card box" style="position:relative;width:310px;height:110px" data-in="21.7">새 내용 없음<small>분석 비용은 발생</small></div>
+      <div class="card box" style="position:relative;width:310px;height:110px;border-color:var(--gold)" data-in="22.1">보류<small>근거 부족</small></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ───────── 10. 평가 (50초) ───────── -->
+<section class="scene" data-scene="10" data-len="50">
+  <div class="tag" data-in="0"><b>10</b>평가</div>
+  <div class="layer" data-in="0" data-fx="fade" data-out="7">
+    <div class="center">
+      <div class="big"><span data-count="61" data-cin="0.5" data-cdur="1.5">0</span><span style="font-size:70px">개</span></div>
+      <div style="font-size:42px;margin-top:20px">평가 질문</div>
+      <div style="font-size:34px;margin-top:26px" data-in="2">= 답이 있는 질문 <b class="gold">57</b> + 자료에 없는 질문 <b class="gold">4</b></div>
+      <div class="muted" style="font-size:30px;margin-top:18px" data-in="3.5">정답이 있는 쪽까지 원문에서 직접 확인</div>
+    </div>
+  </div>
+  <!-- 검색 -->
+  <div class="layer" data-in="7" data-fx="fade" data-out="14">
+    <div style="position:absolute;left:0;right:0;top:250px;text-align:center;font-size:40px;font-weight:700" data-in="7.2">검색: 정답 리포트를 찾았나 <span class="muted" style="font-size:28px;font-weight:500">· 답이 있는 57문항</span></div>
+    <div class="center" style="flex-direction:row;gap:80px;top:120px">
+      <div class="card metric" data-in="7.6"><div class="v gold"><span data-count="94.7" data-dec="1" data-cin="7.8" data-cdur="1.5">0</span>%</div><div class="k">검색 1위 적중</div></div>
+      <div class="card metric" data-in="9.6"><div class="v gold"><span data-count="100" data-cin="9.8" data-cdur="1.2">0</span>%</div><div class="k">상위 3위 안</div></div>
+    </div>
+  </div>
+  <!-- 답변 81 → 98 -->
+  <div class="layer" data-in="14" data-fx="fade" data-out="30">
+    <div style="position:absolute;left:210px;top:220px;font-size:40px;font-weight:700">답변: 정답 리포트를 출처로 썼나 <span class="muted" style="font-size:28px;font-weight:500">· 같은 57문항</span></div>
+    <div style="position:absolute;left:210px;top:330px;width:1500px">
+      <div style="display:grid;grid-template-columns:180px 1fr 170px;gap:30px;align-items:center;font-size:32px;margin-bottom:30px" data-in="15">
+        <div class="muted">처음</div>
+        <div style="height:70px;background:#1b2238;border-radius:14px;overflow:hidden"><div class="bar" style="background:#5a6380" data-grow="81" data-gin="15.3"></div></div>
+        <div style="font-size:54px;font-weight:900;line-height:1" class="muted">81%<div style="font-size:22px;font-weight:500">46/57</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:180px 1fr 170px;gap:30px;align-items:center;font-size:32px" data-in="23">
+        <div class="teal">규칙 수정 후</div>
+        <div style="height:70px;background:#1b2238;border-radius:14px;overflow:hidden"><div class="bar" style="background:var(--teal)" data-grow="98" data-gin="23.3"></div></div>
+        <div style="font-size:54px;font-weight:900" class="teal"><span data-count="98" data-from="81" data-cin="23.3" data-cdur="1.2">81</span>%<div style="font-size:22px;font-weight:500;line-height:1">56/57</div></div>
+      </div>
+    </div>
+    <div class="card" style="position:absolute;left:210px;top:640px;width:1500px;padding:34px 40px;font-size:32px;line-height:1.6" data-in="17.5">
+      <div><span class="brand" style="font-weight:800">원인</span> &nbsp;질문 속 <b>"11월 판매"</b>를 리포트 <b>발간일</b>로 잘못 걸렀다</div>
+      <div class="muted" style="font-size:28px" data-in="20">11월 판매 실적은 12월 초 리포트에 실린다 → 발간일 범위를 넓히도록 수정</div>
+    </div>
+  </div>
+  <!-- 보류 + 사람 검증 -->
+  <div class="layer" data-in="30" data-fx="fade">
+    <div style="position:absolute;left:210px;top:200px;display:flex;align-items:center;gap:30px" data-in="30.3">
+      <span style="font-size:40px;font-weight:700">자료에 없는 질문 4개</span>
+      <span class="pill" style="font-size:34px;border-color:var(--teal);color:#bdeee6;padding:14px 30px">4/4 지어내지 않고 보류</span>
+    </div>
+    <div style="position:absolute;left:210px;top:360px">
+      <div style="font-size:40px;font-weight:700;margin-bottom:28px" data-in="35">답이 있는 57문항의 답변을 원문과 하나하나 대조</div>
+      <div class="stack" data-in="35.5">
+        <div style="background:var(--teal);width:0" data-grow="87.7" data-gin="36" data-gdur="1.4">맞음 50</div>
+        <div style="background:var(--gold);width:0;color:#3a2a00" data-grow="3.5" data-gin="37.2" data-gdur="0.6">2</div>
+        <div style="background:#5a6380;width:0" data-grow="7" data-gin="37.6" data-gdur="0.6">4</div>
+        <div style="background:var(--brand);width:0" data-grow="1.8" data-gin="38" data-gdur="0.6"></div>
+      </div>
+      <div class="legend" data-in="38.4">
+        <span style="--c:var(--teal)">맞음 50</span><span style="--c:var(--gold)">일부 맞음 2</span>
+        <span style="--c:#5a6380">확인 못 함 4 (원문에 답이 있는데 놓침)</span><span style="--c:var(--brand)">틀림 1</span>
+      </div>
+    </div>
+    <div style="position:absolute;left:0;right:0;top:760px;display:flex;justify-content:center" data-in="41" data-fx="pop">
+      <div class="card" style="padding:28px 60px;border-color:var(--gold);font-size:44px;font-weight:800">검토한 답변 57개 중 원문에 없는 숫자를 만든 답 &nbsp;<span class="gold" style="font-size:64px">0</span>개</div>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:50px;text-align:center;font-size:26px" class="muted" data-in="45">질문당 약 7센트 · 40초 &nbsp;|&nbsp; Agent 브리핑 건당 6~8센트 · 15~25초</div>
+  </div>
+</section>
+
+<!-- ───────── 11. 마무리 (25초) ───────── -->
+<section class="scene" data-scene="11" data-len="25">
+  <div class="layer" data-in="0" data-fx="fade" data-out="17">
+    <div class="tag"><b>11</b>한계와 다음 단계</div>
+    <div style="position:absolute;left:150px;right:150px;top:280px;display:flex;justify-content:space-between">
+      <div class="col" style="--c:var(--brand)" data-in="0.4">
+        <h3 class="brand">한계</h3>
+        <ul>
+          <li data-in="1">표지의 작은 표에만 있는 숫자는 놓칠 때가 있다</li>
+          <li data-in="2.5">LGES 같은 약칭을 놓칠 때가 있다</li>
+          <li data-in="4.5">설문 응답 6명 · 사용자 수가 적다</li>
+        </ul>
+      </div>
+      <div class="col" style="--c:var(--teal)" data-in="7">
+        <h3 class="teal">다음</h3>
+        <ul>
+          <li data-in="8">쪽 단위 검색 다듬기</li>
+          <li data-in="9.3">분석 산업 넓히기</li>
+          <li data-in="10.6">실제 사용자 의견으로 개선</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="layer" data-in="17" data-fx="fade">
+    <div class="center">
+      <div class="logo" data-in="17.3" data-fx="scale" data-dur="1">Research<i>Mate</i></div>
+      <div style="font-size:40px;margin-top:22px" class="muted" data-in="18.3">증권사 리포트 기반 AI 리서치</div>
+      <div style="font-size:48px;margin-top:70px;font-weight:700" data-in="20">감사합니다</div>
+    </div>
+  </div>
+</section>
+
+<script>
+const P = new URLSearchParams(location.search);
+const SCENE = P.get("s") || "1";
+document.querySelectorAll(".scene").forEach(s => { if (s.dataset.scene !== SCENE) s.remove(); else s.classList.add("on"); });
+const scene = document.querySelector(".scene");
+const LEN = +scene.dataset.len;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const FX = {
+  up:    [{opacity:0, transform:"translateY(36px)"}, {opacity:1, transform:"none"}],
+  fade:  [{opacity:0}, {opacity:1}],
+  scale: [{opacity:0, transform:"scale(.88)"}, {opacity:1, transform:"none"}],
+  left:  [{opacity:0, transform:"translateX(-50px)"}, {opacity:1, transform:"none"}],
+  pop:   [{opacity:0, transform:"scale(.6)"}, {opacity:1, transform:"scale(1.05)", offset:.7}, {opacity:1, transform:"none"}],
+};
+// 들어오기·나가기·막대·숫자는 모두 시간 t의 함수라서, render.py가 seek(t)로 어느 프레임이든 그대로 그릴 수 있다
+scene.querySelectorAll("[data-in]").forEach(el => {
+  el.animate(FX[el.dataset.fx || "up"], {duration: +(el.dataset.dur || .7) * 1000, delay: +el.dataset.in * 1000, fill: "backwards", easing: EASE});
+  if (el.dataset.out) el.animate([{opacity:1}, {opacity:0}], {duration: 500, delay: +el.dataset.out * 1000, fill: "forwards"});
+});
+scene.querySelectorAll("[data-grow]").forEach(el => {
+  el.animate([{width:"0%"}, {width: el.dataset.grow + "%"}], {duration: +(el.dataset.gdur || 1.2) * 1000, delay: +el.dataset.gin * 1000, fill: "both", easing: EASE});
+});
+const counters = [...scene.querySelectorAll("[data-count]")];
+function seek(t) {
+  document.getAnimations().forEach(a => { a.pause(); a.currentTime = t * 1000; });
+  counters.forEach(el => {
+    const from = +(el.dataset.from || 0), to = +el.dataset.count, dec = +(el.dataset.dec || 0);
+    const p = Math.min(1, Math.max(0, (t - +el.dataset.cin) / +(el.dataset.cdur || 1)));
+    const e = 1 - Math.pow(1 - p, 3);
+    el.textContent = (from + (to - from) * e).toFixed(dec);
+  });
+}
+window.seek = seek; window.SCENE_LEN = LEN;
+if (!P.has("render")) {           // 브라우저에서 열면 그냥 재생(반복)
+  const t0 = performance.now() - (+(P.get("t") || 0)) * 1000;
+  (function loop(){ seek(((performance.now() - t0) / 1000) % (LEN + 1)); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
