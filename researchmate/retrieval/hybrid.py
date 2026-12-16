@@ -64,8 +64,9 @@ class HybridRetriever:
         return Document(page_content=self.texts[i], metadata=m)
 
     def mask(self, sectors=None, period: str | None = None, firms=None, until: str | None = None,
-             exclude_reports=None) -> np.ndarray:
-        """until: 이 날짜(YYYY-MM-DD) 이전·당일 발간만. exclude_reports: 뺄 리포트 id(Agent가 과거 자료만 볼 때)."""
+             exclude_reports=None, period_end: str | None = None) -> np.ndarray:
+        """until: 이 날짜(YYYY-MM-DD) 이전·당일 발간만. exclude_reports: 뺄 리포트 id(Agent가 과거 자료만 볼 때).
+        period(YYYY 또는 YYYY-MM): 그 기간에 발간된 것만. period_end(YYYY-MM)가 있으면 period ~ period_end 월에 발간된 것."""
         m = np.ones(len(self.ids), bool)
         if until:
             m &= np.array([d <= until for d in self.date], bool)
@@ -73,7 +74,9 @@ class HybridRetriever:
             m &= ~np.isin(self.rid, list(exclude_reports))
         if sectors:
             m &= np.isin(self.sector, list(sectors))
-        if period:
+        if period and period_end and len(period) == 7:
+            m &= np.array([period <= d[:7] <= period_end for d in self.date], bool)
+        elif period:
             m &= np.array([d.startswith(period) for d in self.date], bool)
         if firms:
             m &= np.isin(self.firm, list(firms))
@@ -81,14 +84,14 @@ class HybridRetriever:
 
     def search(self, query: str, k: int = DEFAULT_K, sectors: list[str] | None = None, period: str | None = None,
                firms: list[str] | None = None, balanced: bool = False, until: str | None = None,
-               exclude_reports: list[str] | None = None) -> list[Document]:
+               exclude_reports: list[str] | None = None, period_end: str | None = None) -> list[Document]:
         if not self.ids:
             return []
         auto = firms is None
         firms = extract_firms(query) if auto else firms
-        mask = self.mask(sectors, period, firms, until, exclude_reports)
+        mask = self.mask(sectors, period, firms, until, exclude_reports, period_end)
         if auto and firms and not mask.any():
-            mask = self.mask(sectors, period, None, until, exclude_reports)   # 질문에서 찾은 증권사의 자료가 없으면 증권사 조건만 푼다
+            mask = self.mask(sectors, period, None, until, exclude_reports, period_end)   # 질문에서 찾은 증권사의 자료가 없으면 증권사 조건만 푼다
         pos = np.where(mask)[0]
         if len(pos) == 0:
             return []

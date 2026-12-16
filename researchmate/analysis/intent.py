@@ -42,7 +42,7 @@ _SYSTEM = """당신은 증권사 산업 리포트 검색 전략가입니다. 서
 {{
   "question_type": "fact_lookup | coverage_summary | timeline | broker_comparison | risk | consensus | other",
   "target_brokers": ["질문에 나온 증권사, 없으면 빈 배열"],
-  "industry": "질문의 산업(반도체, 자동차, 그 밖의 산업 이름 그대로), 없으면 null",
+  "industry": "질문의 산업 이름(예: 반도체, 자동차, 조선), 없으면 null",
   "topic": "산업보다 좁은 회사·제품·이슈(예: HBM, 현대차, 관세), 없으면 null",
   "target_period": "질문에 명시된 발간 기간 YYYY 또는 YYYY-MM, 없으면 null",
   "search_queries": ["검색 문장 3개"],
@@ -128,6 +128,42 @@ _PERIOD_WORDS = re.compile(r"\d{2,4}\s*년|\d{1,2}\s*월|\d{4}-\d{2}|[1-4]\s*Q|[
                            r"이번\s*달|지난\s*달|저번\s*달|이달|전월|상반기|하반기")
 
 
+# 기간이 '리포트가 나온 때'를 가리키는 말. 없으면 질문 속 연·월은 대개 자료가 다루는 때(예: '11월 판매', '2027년 수요')다.
+_PUBLICATION_CUE = re.compile(r"발간|나온|발표된|작성|리포트|보고서")
+_SINCE = re.compile(r"이후|부터|이래")   # '1월 이후 어떻게 바뀌었나' → 그 달부터 지금까지
+_MONTH = re.compile(r"(?<!\d)(\d{1,2})월")
+DATA_LAG_MONTHS = 2   # 월별 실적·통계는 보통 다음 달~두 달 뒤 리포트에 실린다
+
+
+def _add_months(ym: str, n: int) -> str:
+    y, m = int(ym[:4]), int(ym[5:7]) - 1 + n
+    return f"{y + m // 12:04d}-{m % 12 + 1:02d}"
+
+
+def publication_window(period: str | None, question: str, today: str | None = None) -> tuple[str | None, str | None]:
+    """질문에서 읽은 기간을 리포트 발간 범위로 바꾼다. 반환: (period, period_end)
+    - 아직 오지 않은 기간(예: 2027년 수요)은 발간일이 될 수 없으므로 거른다 → (None, None)
+    - 월(YYYY-MM)인데 '리포트·발간' 같은 말이 없으면 그 달의 자료가 실린 리포트까지 보도록 DATA_LAG_MONTHS만큼 넓힌다
+      (예: '11월 기아 판매' → 11월~1월 발간. 11월 판매 실적은 12월 초 리포트에 나온다)
+    - '이후·부터'가 있으면 그 기간부터 지금까지(예: '1월 이후 목표주가 변화')
+    - 여러 달을 비교하면(예: '9월과 11월') 가장 이른 달부터 가장 늦은 달(+DATA_LAG_MONTHS)까지"""
+    if not period:
+        return None, None
+    today = today or datetime.now().strftime("%Y-%m")
+    if period > today[:len(period)]:
+        return None, None
+    if _SINCE.search(question):
+        return (period if len(period) == 7 else f"{period}-01"), today
+    months = sorted({int(m) for m in _MONTH.findall(question) if 1 <= int(m) <= 12})
+    if len(period) == 7 and len(months) >= 2:
+        # '9월과 11월'처럼 여러 달을 비교하면 LLM이 고른 한 달이 아니라 가장 이른 달~가장 늦은 달 전체를 본다
+        first, last = f"{period[:4]}-{months[0]:02d}", f"{period[:4]}-{months[-1]:02d}"
+        return first, (last if _PUBLICATION_CUE.search(question) else _add_months(last, DATA_LAG_MONTHS))
+    if len(period) == 7 and not _PUBLICATION_CUE.search(question):
+        return period, _add_months(period, DATA_LAG_MONTHS)
+    return period, None
+
+
 def normalize(result: dict, question: str) -> dict:
     """LLM 응답을 검사·정리한다. 이상한 값은 안전한 기본값으로."""
     qt = result.get("question_type")
@@ -135,6 +171,7 @@ def normalize(result: dict, question: str) -> dict:
     period = result.get("target_period")
     if not (isinstance(period, str) and re.fullmatch(r"\d{4}(-\d{2})?", period)) or not _PERIOD_WORDS.search(question):
         period = None
+    period, period_end = publication_window(period, question)
     queries = [q for q in result.get("search_queries") or [] if isinstance(q, str) and q.strip()][:5]
     return {
         "question_type": qt if qt in QUESTION_TYPES else "other",
@@ -143,6 +180,7 @@ def normalize(result: dict, question: str) -> dict:
         "sector": config.normalize_sector(industry) if isinstance(industry, str) else None,
         "topic": result.get("topic") if isinstance(result.get("topic"), str) else None,
         "target_period": period,
+        "period_end": period_end,
         "search_queries": queries or [question],
         "structure_hint": result.get("structure_hint") or "질문에 맞게 구성",
     }
@@ -165,7 +203,10 @@ def _label(v: str | None) -> str:
 def check_scope(intent: dict) -> str | None:
     """검색 전 검사: 지원하지 않는 산업을 물으면 안내 문구를 돌려준다."""
     if intent.get("industry") and not intent.get("sector"):
-        return (f"'{intent['industry']}' 산업은 아직 지원하지 않습니다. "
+        # LLM이 '그 밖의 산업(조선)'처럼 답해도 '조선'만 쓴다
+        name = re.sub(r"^그\s*밖의\s*산업\s*\((.+)\)$", r"\1", intent["industry"].strip())
+        name = re.sub(r"\s*산업$", "", name)
+        return (f"{name} 산업은 아직 지원하지 않습니다. "
                 f"현재 분석 범위는 {', '.join(config.SECTORS)} 산업 리포트입니다.")
     return None
 

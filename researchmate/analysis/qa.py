@@ -67,7 +67,7 @@ def collect_chunks(retriever, it: dict, k_per_query: int = 15, top_n: int = 12, 
         it["question_type"] == "coverage_summary" and len(brokers) >= 2)
     sectors = [it["sector"]] if it.get("sector") else None
     queries = it["search_queries"]
-    cand = interleave([retriever.search(q, k=k_per_query, sectors=sectors, period=it.get("target_period"),
+    cand = interleave([retriever.search(q, k=k_per_query, sectors=sectors, period=it.get("target_period"), period_end=it.get("period_end"),
                                         firms=brokers, balanced=balanced) for q in queries])
     combined = " ".join(queries)
     if balanced and len(brokers) >= 2:

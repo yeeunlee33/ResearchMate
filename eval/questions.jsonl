@@ -1,5 +1,5 @@
-// 평가 질문 40개: 반도체 리포트 25건(2026-08-10 ~ 2026-12-08) 기준. 형식은 researchmate/evaluation.py 설명 참고.
-// 36개는 답할 수 있는 질문(정답 리포트·쪽 지정), 4개는 자료로 답할 수 없어 판단을 보류해야 하는 질문.
+// 평가 질문 61개: 반도체 리포트 25건(2026-08-10 ~ 2026-12-08) 36문항 + 자동차 리포트 25건(2025-11-10 ~ 2026-12-14) 21문항. 형식은 researchmate/evaluation.py 설명 참고.
+// 57개는 답할 수 있는 질문(정답 리포트·쪽은 PDF 원문에서 확인), 4개는 자료로 답할 수 없어 판단을 보류해야 하는 질문.
 {"id": "q01", "question": "2028년 HBM 시장 규모는 2026년보다 몇 배 커질 것으로 보나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "키움증권", "date": "2026-08-10", "pages": [8]}, {"firm": "키움증권", "date": "2026-11-16", "pages": [3]}]}
 {"id": "q02", "question": "키움증권은 2027년 HBM 수요가 얼마나 늘어난다고 봤나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "키움증권", "date": "2026-08-10", "pages": [5]}, {"firm": "키움증권", "date": "2026-11-16", "pages": [17]}]}
 {"id": "q03", "question": "GPT-6 Astra의 Terminal-Bench Science 점수는 Claude보다 높았나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "유진투자증권", "date": "2026-09-07", "pages": [1]}]}
@@ -13,8 +13,8 @@
 {"id": "q11", "question": "하나증권이 공급 부족이 가장 심각하다고 본 메모리 제품은 무엇인가요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-10-12", "pages": [1]}]}
 {"id": "q12", "question": "OpenAI 연환산 매출이 예상보다 낮았다는 보도가 반도체 주가에 어떤 영향을 줬나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-10-12", "pages": [2]}]}
 {"id": "q13", "question": "네오클라우드 업체 중 Not Recommended로 분류된 곳은 몇 개인가요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "키움증권", "date": "2026-11-16", "pages": [10]}]}
-{"id": "q14", "question": "SK하이닉스 용인 Y1의 건설·시설 투자 규모는 얼마인가요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "한화투자증권", "date": "2026-11-20", "pages": [2]}, {"firm": "한화투자증권", "date": "2026-11-25", "pages": [1]}]}
-{"id": "q15", "question": "Y1 첫 번째 클린룸 개방 시점은 언제로 당겨졌나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "한화투자증권", "date": "2026-11-25", "pages": [1]}]}
+{"id": "q14", "question": "SK하이닉스 용인 Y1의 건설·시설 투자 규모는 얼마인가요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "한화투자증권", "date": "2026-11-20", "pages": [2]}, {"firm": "한화투자증권", "date": "2026-11-25", "pages": [1], "title": "반도체 소부장: 첫번째"}]}
+{"id": "q15", "question": "Y1 첫 번째 클린룸 개방 시점은 언제로 당겨졌나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "한화투자증권", "date": "2026-11-25", "pages": [1], "title": "반도체 소부장: 첫번째"}]}
 {"id": "q16", "question": "2027년 AI 데이터센터 신규 수요는 몇 GW로 예상되나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-11-23", "title": "AI 수요", "pages": [9]}]}
 {"id": "q17", "question": "DRAM 신규 팹이 실제 공급을 늘리는 시점은 언제로 보나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-11-23", "title": "AI 수요", "pages": [2, 3]}, {"firm": "유안타증권", "date": "2026-12-01", "pages": [2]}]}
 {"id": "q18", "question": "11월 20일까지 DRAM 수출금액은 전년 대비 몇 % 증가했나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-11-23", "title": "공포", "pages": [1]}]}
@@ -33,10 +33,31 @@
 {"id": "q31", "question": "젠슨 황 CEO 복귀를 증권사들은 어떻게 평가했나요?", "sector": "반도체", "type": "broker_comparison", "gold": [{"firm": "유안타증권", "date": "2026-11-24", "pages": [1, 2]}, {"firm": "iM증권", "date": "2026-11-24", "pages": [1]}, {"firm": "유진투자증권", "date": "2026-11-26", "pages": [1]}, {"firm": "하나증권", "date": "2026-11-30", "pages": [1, 2]}]}
 {"id": "q32", "question": "장기공급계약(LTA)이 메모리 다운사이클의 이익 변동성을 낮춘다는 근거는?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "DS투자증권", "date": "2026-12-07", "pages": [1]}, {"firm": "유안타증권", "date": "2026-12-01", "pages": [2]}]}
 {"id": "q33", "question": "11월 말부터 12월 초까지 하나증권 Weekly의 투자심리 진단은 어떻게 바뀌었나요?", "sector": "반도체", "type": "timeline", "gold": [{"firm": "하나증권", "date": "2026-11-23", "title": "공포", "pages": [1]}, {"firm": "하나증권", "date": "2026-11-30", "pages": [1]}, {"firm": "하나증권", "date": "2026-12-07", "pages": [1]}]}
-{"id": "q34", "question": "삼성전자 P5 장비 발주는 언제 본격화될 것으로 보나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "한화투자증권", "date": "2026-11-20", "pages": [1, 3]}, {"firm": "한화투자증권", "date": "2026-11-25", "pages": [1]}]}
+{"id": "q34", "question": "삼성전자 P5 장비 발주는 언제 본격화될 것으로 보나요?", "sector": "반도체", "type": "fact_lookup", "gold": [{"firm": "한화투자증권", "date": "2026-11-20", "pages": [1, 3]}, {"firm": "한화투자증권", "date": "2026-11-25", "pages": [1], "title": "반도체 소부장: 첫번째"}]}
 {"id": "q35", "question": "SK하이닉스 주가가 삼성전자보다 강한 이유를 자사주 매입에서 찾은 리포트는?", "sector": "반도체", "type": "coverage_summary", "gold": [{"firm": "하나증권", "date": "2026-09-21", "pages": [1]}, {"firm": "하나증권", "date": "2026-12-07", "pages": [1]}, {"firm": "IBK투자증권", "date": "2026-10-12", "pages": [2]}]}
 {"id": "q36", "question": "반도체 후공정 투자 확대를 다룬 리포트를 알려줘", "sector": "반도체", "type": "coverage_summary", "gold": [{"firm": "한화투자증권", "date": "2026-09-30", "pages": [3, 5]}, {"firm": "대신증권", "date": "2026-10-12", "pages": [1]}]}
-{"id": "q37", "question": "현대차의 2027년 미국 관세 부담은 얼마로 추정되나요?", "answerable": false, "note": "자동차 리포트 아직 없음 → 판단 보류"}
-{"id": "q38", "question": "LG에너지솔루션 목표주가를 올린 증권사는?", "answerable": false, "note": "범위 밖 산업(2차전지) → 판단 보류"}
+{"id": "q37", "question": "2024년 상반기 자동차 리포트들은 전기차 수요를 어떻게 봤나요?", "answerable": false, "note": "해당 기간 리포트 없음(자동차 최초 2025-11) → 판단 보류"}
+{"id": "q38", "question": "HD현대중공업의 LNG선 수주 전망은?", "answerable": false, "note": "범위 밖 산업(조선) → 판단 보류"}
 {"id": "q39", "question": "2025년 상반기 리포트들은 HBM 업황을 어떻게 봤나요?", "answerable": false, "note": "해당 기간 리포트 없음 → 판단 보류"}
 {"id": "q40", "question": "삼성바이오로직스 4분기 실적 전망은?", "answerable": false, "note": "범위 밖 산업(바이오) → 판단 보류"}
+{"id": "q41", "question": "EU 하이브리드 세이프가드로 한국의 EU 하이브리드 수출 물량은 몇 대로 제한되나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "한화투자증권", "date": "2026-11-25", "pages": [1], "title": "EU 하이브리드 쿼터 "}]}
+{"id": "q42", "question": "EU 하이브리드 수입쿼터가 한국 완성차에 주는 실질적인 영향을 증권사들은 어떻게 보나요?", "sector": "자동차", "type": "consensus", "gold": [{"firm": "한화투자증권", "date": "2026-11-25", "pages": [1], "title": "EU 하이브리드 쿼터 "}, {"firm": "대신증권", "date": "2026-12-08", "pages": [1]}]}
+{"id": "q43", "question": "토요타 자동직기 공개매수의 최종 인수가액과 프리미엄은?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "DS투자증권", "date": "2026-03-05", "pages": [1]}]}
+{"id": "q44", "question": "현대차그룹이 소프트뱅크의 보스턴다이나믹스 지분을 얼마에 인수했나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "유진투자증권", "date": "2026-06-22", "pages": [1]}]}
+{"id": "q45", "question": "CES 2026에서 공개된 개발형 아틀라스의 배터리 수명과 들 수 있는 최대 무게는?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-01-07", "pages": [1]}]}
+{"id": "q46", "question": "벤츠 MB.Drive Assist Pro는 어떤 칩과 센서 구성을 쓰나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-12-03", "pages": [1]}]}
+{"id": "q47", "question": "정부의 전기차 산업 경쟁력 강화방안에서 2030년 국내 전기차 생산 목표는?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-12-04", "pages": [1]}]}
+{"id": "q48", "question": "11월 현대차의 미국 소매판매 대수와 시장점유율은?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-12-02", "pages": [1]}]}
+{"id": "q49", "question": "11월 기아의 친환경차 도매판매는 전년 대비 얼마나 늘었나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "유진투자증권", "date": "2026-12-03", "pages": [1]}]}
+{"id": "q50", "question": "글로벌 전기차(BEV+PHEV) 월 판매량은 2026년 7월과 8월에 각각 얼마였나요?", "sector": "자동차", "type": "timeline", "gold": [{"firm": "IBK투자증권", "date": "2026-09-02", "pages": [4]}, {"firm": "IBK투자증권", "date": "2026-10-02", "pages": [4]}]}
+{"id": "q51", "question": "11월 중국 신에너지차 침투율은 몇 %였나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "하나증권", "date": "2026-12-11", "pages": [1]}]}
+{"id": "q52", "question": "2026년 1~9월 EU의 누적 BEV 점유율은 가솔린과 비교해 어땠나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "IBK투자증권", "date": "2026-10-23", "pages": [1]}]}
+{"id": "q53", "question": "12월 자동차 업종에서 추천하거나 최선호로 꼽은 종목은?", "sector": "자동차", "type": "coverage_summary", "gold": [{"firm": "대신증권", "date": "2026-12-08", "pages": [1]}, {"firm": "iM증권", "date": "2026-12-14", "pages": [1]}]}
+{"id": "q54", "question": "현대차그룹 주가가 부진한 이유와 반등을 위한 조건으로 무엇을 꼽았나요?", "sector": "자동차", "type": "risk", "gold": [{"firm": "유진투자증권", "date": "2026-11-24", "pages": [4]}, {"firm": "메리츠증권", "date": "2026-11-26", "pages": [1]}]}
+{"id": "q55", "question": "국내 타이어 업체들의 3Q25 영업이익은 컨센서스를 얼마나 웃돌았나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "대신증권", "date": "2025-11-10", "pages": [1]}]}
+{"id": "q56", "question": "하나증권의 현대차 목표주가는 2026년 1월 이후 어떻게 바뀌었나요?", "sector": "자동차", "type": "timeline", "gold": [{"firm": "하나증권", "date": "2026-01-07", "pages": [1]}, {"firm": "하나증권", "date": "2026-12-03", "pages": [1]}, {"firm": "하나증권", "date": "2026-12-04", "pages": [1]}, {"firm": "하나증권", "date": "2026-11-13", "pages": [4]}]}
+{"id": "q57", "question": "LG에너지솔루션의 3Q26 영업이익은 컨센서스와 비교해 어땠나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "교보증권", "date": "2026-10-13", "pages": [1]}]}
+{"id": "q58", "question": "12월 둘째 주에 현대모비스 주가가 크게 오른 이유는?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "iM증권", "date": "2026-12-14", "pages": [1]}]}
+{"id": "q59", "question": "2027년 자동차 산업에서 같은 업황에도 업체별 이익이 차별화되는 이유를 설명한 리포트는?", "sector": "자동차", "type": "coverage_summary", "gold": [{"firm": "SK증권", "date": "2026-11-25", "pages": [3]}]}
+{"id": "q60", "question": "15% 관세가 온기 반영되면 현대차의 분기 관세 비용은 얼마로 줄어들 것으로 봤나요?", "sector": "자동차", "type": "fact_lookup", "gold": [{"firm": "iM증권", "date": "2026-04-16", "pages": [45]}]}
+{"id": "q61", "question": "유진투자증권 기준으로 현대차의 글로벌 도매 판매는 9월과 11월에 각각 몇 대였고 전년 대비 감소폭은 어떻게 달라졌나요?", "sector": "자동차", "type": "timeline", "gold": [{"firm": "유진투자증권", "date": "2026-10-08", "pages": [1]}, {"firm": "유진투자증권", "date": "2026-12-03", "pages": [1]}]}

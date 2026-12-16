@@ -14,7 +14,8 @@
   3) 한 건씩: uv run python -m researchmate.ingest.register <pdf> --firm 하나증권 --sector 반도체 \
        --date 2026-11-20 --title "..." --url https://...
 
-중복: PDF 내용 해시가 같으면 새로 등록하지 않고 기존 리포트를 돌려준다(파일 이름이 달라도).
+중복: PDF 파일 해시가 같으면 새로 등록하지 않고 기존 리포트를 돌려준다(파일 이름이 달라도).
+파일은 달라도 글자가 같은 PDF(같은 리포트를 다른 사이트에서 받은 경우)도 같은 리포트로 본다(text_fingerprint).
 """
 from __future__ import annotations
 
@@ -51,6 +52,51 @@ def file_hash(path: Path) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()[:16]
+
+
+_FP_CACHE: dict[tuple[str, int, int], str | None] = {}
+
+
+def text_fingerprint(path: Path) -> str | None:
+    """PDF의 글자(공백 제외)로 만든 해시. 사이트마다 PDF 파일은 조금씩 달라도 글자가 같으면 같은 리포트다.
+    글자가 거의 없는 PDF(스캔본)는 판별하지 않는다(None). 등록된 원본은 바뀌지 않으므로
+    (경로, 수정 시각, 크기)가 같으면 계산 결과를 다시 쓴다."""
+    try:
+        st = Path(path).stat()
+        key = (str(Path(path).resolve()), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+    if key not in _FP_CACHE:
+        _FP_CACHE[key] = _text_fingerprint(path)
+    return _FP_CACHE[key]
+
+
+def _text_fingerprint(path: Path) -> str | None:
+    import pymupdf
+    try:
+        with pymupdf.open(path) as d:
+            text = "".join(re.sub(r"\s", "", p.get_text()) for p in d)
+    except Exception:
+        return None
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] if len(text) >= 200 else None
+
+
+def find_same_text(con, pdf: Path) -> dict | None:
+    """글자가 같은 리포트가 이미 등록돼 있으면 돌려준다(중복으로 판정된 리포트는 제외)."""
+    fp = text_fingerprint(pdf)
+    if fp is None:
+        return None
+    for r in db.list_reports(con):
+        if r["status"] != "duplicate" and Path(r["pdf_path"]).is_file() and text_fingerprint(Path(r["pdf_path"])) == fp:
+            return r
+    return None
+
+
+def find_existing(pdf: Path) -> dict | None:
+    """이미 등록된 리포트면 그 리포트(같은 PDF 파일이거나 글자가 같은 PDF), 아니면 None.
+    등록 화면이 PDF를 올리자마자 정보 추출(표지 읽기) 전에 확인하는 데 쓴다."""
+    with db.connect() as con:
+        return db.get_report(con, file_hash(Path(pdf))) or find_same_text(con, Path(pdf))
 
 
 def _safe(s: str) -> str:
@@ -95,6 +141,10 @@ def register_pdf(pdf: Path, source_firm: str, sector: str, report_date: str, tit
         if existing:
             db.log(con, "register", "info", f"이미 등록된 PDF: {pdf.name}", rid)
             return Registered(rid, False, existing)
+        same = find_same_text(con, pdf)
+        if same:
+            db.log(con, "register", "info", f"글자가 같은 리포트가 이미 있음: {pdf.name} → {same['title']}", same["id"])
+            return Registered(same["id"], False, same)
 
         dest_dir = config.REPORTS_DIR / meta["sector"]
         dest_dir.mkdir(parents=True, exist_ok=True)
@@ -155,6 +205,11 @@ def scan_inbox(inbox: Path | None = None, urls: list[str] | None = None, use_llm
                 continue
             if h in seen:
                 results.append((pdf.name, f"{seen[h]}와 같은 PDF입니다(중복 다운로드)"))
+                continue
+            same = find_same_text(con, pdf)
+            if same:
+                results.append((pdf.name, f"이미 등록된 리포트와 내용이 같습니다(다른 곳에서 받은 같은 리포트): "
+                                          f"{same['source_firm']} {same['report_date']} {same['title']}"))
                 continue
             seen[h] = pdf.name
             log(f"정보 추출: {pdf.name}")
