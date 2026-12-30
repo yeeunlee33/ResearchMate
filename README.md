@@ -11,7 +11,7 @@
 
 - 시연 영상: (추가 예정)
 - 최종 보고서: (추가 예정)
-- 서비스 체험(평가용 데모): https://researchmate-80006354085.asia-northeast3.run.app — 접속 코드가 필요하고 질문 5회·Agent 1회로 제한됩니다. 첫 접속 때 2~3분 준비 화면이 나옵니다. 배포 방법은 [deploy/README.md](deploy/README.md)
+- 서비스 체험: 평가용 웹 데모(Google Cloud Run)는 평가가 끝나 운영을 종료했습니다. 실제 화면은 아래 [화면](#화면)에서 볼 수 있고, 직접 배포하는 방법은 [deploy/README.md](deploy/README.md)에 있습니다.
 
 ## 화면
 
